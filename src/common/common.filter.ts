@@ -15,14 +15,7 @@ export class CommonFilter implements ExceptionFilter {
     // 记录请求信息
     console.log('========== CommonFilter 捕获到异常 ==========');
     console.log('请求 URL:', request.url);
-    console.log('请求方法:', request.method);
-    console.log('请求路径:', request.path);
-    console.log('请求 Query 参数:', JSON.stringify(request.query, null, 2));
-    console.log('请求 Body:', JSON.stringify(request.body, null, 2));
-    console.log('请求 Headers:', JSON.stringify(request.headers, null, 2));
-    console.log('异常类型:', exception.constructor.name);
     console.log('异常消息:', exception.message);
-    console.log('异常堆栈:', exception.stack);
     console.log('===========================================');
 
     const res =

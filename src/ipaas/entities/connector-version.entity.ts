@@ -9,6 +9,17 @@ import {
 } from 'typeorm';
 import { IpaasConnector } from './connector.entity';
 
+// 类型定义（从 type.d.ts 导入）
+type IpaasAction = {
+  code: string;
+  name: string;
+  description: string;
+  group: string;
+  inputs: Array<any>;
+  excuteProtocol: any;
+  outputs: Array<any>;
+};
+
 @Entity({
   name: 'ipaas_connector_version',
 })
@@ -17,43 +28,10 @@ export class IpaasConnectorVersion {
   id: number;
 
   @Column({
-    length: 255,
-    comment: '连接器名称',
-  })
-  name: string;
-
-  @Column({
-    length: 255,
-    comment: '连接器描述',
-  })
-  description: string;
-
-  @Column({
-    length: 255,
-    comment: '连接器帮助文档链接',
-    nullable: true,
-  })
-  documentLink?: string; // 连接器帮组文档链接
-
-  @Column({
-    length: 255,
-    comment: '连接器logo',
-  })
-  logo: string; // 连接器logo
-
-  @Column({
-    comment: '当前连接器版本',
-    unique: true,
+    comment: '版本号',
     nullable: false,
-    default: 0,
   })
-  version: number; // 当前连接器版本
-
-  @Column({
-    comment: '是否发布',
-    default: false,
-  })
-  isPublished: boolean;
+  version: number; // 版本号
 
   @Column({
     length: 255,
@@ -64,17 +42,16 @@ export class IpaasConnectorVersion {
 
   @Column({
     type: 'json',
-    comment: '认证协议',
-    nullable: true,
-  })
-  authProtocol?: IpaasAuthProtocol; // 认证协议
-
-  @Column({
-    type: 'json',
     comment: '动作列表',
     nullable: true,
   })
   actions?: IpaasAction[]; // 动作列表
+
+  @Column({
+    comment: '是否发布',
+    default: false,
+  })
+  isPublished: boolean; // 该版本是否发布
 
   @CreateDateColumn()
   createTime: Date;
@@ -82,12 +59,12 @@ export class IpaasConnectorVersion {
   @UpdateDateColumn()
   updateTime: Date;
 
+  @Column()
+  connectorId: number;
+
   @JoinColumn({
     name: 'connectorId',
   })
-  @ManyToOne(() => IpaasConnector, {
-    // 级联删除
-    onDelete: 'CASCADE',
-  })
+  @ManyToOne(() => IpaasConnector)
   connector: IpaasConnector;
 }

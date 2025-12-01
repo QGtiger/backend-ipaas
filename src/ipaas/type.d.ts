@@ -38,7 +38,7 @@ interface ExcuteInfer {
 type IpaasAuthProtocol = {
   type: 'session_auth' | 'app_key' | 'none';
   doc?: string;
-  inputs: Array<IpaasFormSchema>;
+  inputs: Array<any>;
   // 授权本身就是对外部云计算服务，进行数据通信处理，获取三方 token
   excuteProtocol: ExcuteInfer;
 
@@ -57,7 +57,7 @@ type IpaasAction = {
   description: string;
   group: string;
 
-  inputs: Array<IpaasFormSchema>;
+  inputs: Array<any>;
   excuteProtocol: ExcuteInfer;
   outputs: OutputStrcut[];
 };

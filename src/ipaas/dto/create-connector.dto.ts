@@ -1,16 +1,6 @@
-import { IsNotEmpty, IsUrl } from 'class-validator';
+import { IsNotEmpty, IsUrl, IsOptional } from 'class-validator';
 
 export class CreateConnectorDto {
-  @IsUrl(
-    {
-      protocols: ['http', 'https'],
-    },
-    {
-      message: 'logo必须是一个URL',
-    },
-  )
-  logo: string;
-
   @IsNotEmpty({
     message: '连接器名称不能为空',
   })
@@ -26,8 +16,22 @@ export class CreateConnectorDto {
       protocols: ['http', 'https'],
     },
     {
+      message: 'logo必须是一个URL',
+    },
+  )
+  logo: string;
+
+  @IsOptional()
+  @IsUrl(
+    {
+      protocols: ['http', 'https'],
+    },
+    {
       message: '帮助文档链接必须是一个URL',
     },
   )
   documentLink?: string;
+
+  @IsOptional()
+  authProtocol?: IpaasAuthProtocol;
 }

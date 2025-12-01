@@ -34,13 +34,13 @@ export class IpaasConnectorAuth {
   })
   outputs: Record<string, any>; // 授权输出
 
+  @Column()
+  connectorId: number;
+
   @JoinColumn({
     name: 'connectorId',
   })
-  @ManyToOne(() => IpaasConnector, {
-    // 级联删除
-    onDelete: 'CASCADE',
-  })
+  @ManyToOne(() => IpaasConnector)
   connector: IpaasConnector;
 
   @CreateDateColumn()
