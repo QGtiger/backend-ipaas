@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IpaasConnector } from './entities/connector.entity';
-import { Repository } from 'typeorm';
+import { FindOptionsRelations, Repository } from 'typeorm';
 import { IpaasConnectorVersion } from './entities/connector-version.entity';
 import { IpaasConnectorAuth } from './entities/connector-auth.entity';
 import { nanoid } from 'nanoid';
@@ -56,21 +56,26 @@ export class IpaasConnectorService {
    * 更新连接器
    */
   async updateConnector(userId: number, dto: UpdateConnectorDto) {
-    const { connectorId } = dto;
+    const { connectorId, actions, ...connectorDto } = dto;
     const connector = await this.validateConnectorOwnership(
       connectorId,
       userId,
+      {
+        lastVersion: true,
+      },
     );
-
-    console.log('connector', connector);
 
     let { lastVersionId } = connector;
     if (dto.actions) {
       const { lastVersion } = connector;
-      const { isPublished, actions, version = 0 } = lastVersion || {};
+      const {
+        isPublished,
+        actions: currentActions,
+        version = 0,
+      } = lastVersion || {};
 
       if (
-        JSON.stringify(actions) !== JSON.stringify(dto.actions) ||
+        JSON.stringify(actions) !== JSON.stringify(currentActions) ||
         !lastVersion
       ) {
         // 动作列表发生变化
@@ -79,25 +84,23 @@ export class IpaasConnectorService {
           const newVersion = this.ipaasConnectorVersionRepository.create({
             connector,
             version: version + 1,
-            actions: dto.actions,
+            actions: actions,
           });
           await this.ipaasConnectorVersionRepository.save(newVersion);
           // 更新连接器的最新版本ID
           lastVersionId = newVersion.id;
         } else {
           // 更新版本
-          lastVersion.actions = dto.actions;
+          lastVersion.actions = actions;
           await this.ipaasConnectorVersionRepository.save(lastVersion);
         }
       }
     }
 
-    this.ipaasConnectorRepository.merge(connector, {
-      ...dto,
+    await this.ipaasConnectorRepository.update(connectorId, {
+      ...connectorDto,
       lastVersionId,
     });
-
-    await this.ipaasConnectorRepository.save(connector);
     return connector;
   }
 
@@ -107,9 +110,6 @@ export class IpaasConnectorService {
   async getConnectorList(userId: number) {
     const connectors = await this.ipaasConnectorRepository.find({
       where: { userId },
-      relations: {
-        versions: true,
-      },
       order: {
         createTime: 'DESC',
       },
@@ -120,40 +120,28 @@ export class IpaasConnectorService {
   /**
    * 查询单个连接器详情（包含版本列表）
    */
-  async getConnectorById(connectorId: number, userId: number) {
+  async getConnectorDetail(connectorId: number, userId: number) {
     await this.validateConnectorOwnership(connectorId, userId);
-    const connectorWithVersions = await this.ipaasConnectorRepository.findOne({
-      where: { id: connectorId },
-      relations: {
-        versions: true,
-      },
-      order: {
-        versions: {
-          version: 'DESC',
-        },
-      },
-    });
-    return connectorWithVersions;
-  }
-
-  private async validateConnector(connectorId: number) {
-    const connector = await this.ipaasConnectorRepository.findOne({
+    return this.ipaasConnectorRepository.findOne({
       where: { id: connectorId },
       relations: {
         lastVersion: true,
       },
     });
+  }
+
+  async validateConnectorOwnership(
+    connectorId: number,
+    userId: number,
+    relations?: FindOptionsRelations<IpaasConnector>,
+  ) {
+    const connector = await this.ipaasConnectorRepository.findOne({
+      where: { id: connectorId },
+      relations,
+    });
     if (!connector) {
       throw new NotFoundException('连接器不存在');
     }
-    return connector;
-  }
-
-  private async validateConnectorOwnership(
-    connectorId: number,
-    userId: number,
-  ) {
-    const connector = await this.validateConnector(connectorId);
     if (connector.userId !== userId) {
       throw new ForbiddenException('无权访问该连接器');
     }

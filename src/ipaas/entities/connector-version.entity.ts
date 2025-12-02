@@ -65,6 +65,8 @@ export class IpaasConnectorVersion {
   @JoinColumn({
     name: 'connectorId',
   })
-  @ManyToOne(() => IpaasConnector)
+  @ManyToOne(() => IpaasConnector, {
+    onDelete: 'CASCADE', // 数据库层面的级联删除
+  })
   connector: IpaasConnector;
 }

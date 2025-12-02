@@ -75,22 +75,21 @@ export class IpaasConnector {
     nullable: true,
     default: null,
   })
-  lastVersionId: number;
+  lastVersionId?: number;
 
   @JoinColumn({
     name: 'lastVersionId',
   })
   @OneToOne(() => IpaasConnectorVersion, (version) => version.connector, {
-    cascade: true,
+    nullable: true,
+    onDelete: 'SET NULL',
   })
-  lastVersion: IpaasConnectorVersion;
+  lastVersion?: IpaasConnectorVersion;
 
   /**
    * 连接器版本列表
    */
-  @OneToMany(() => IpaasConnectorVersion, (version) => version.connector, {
-    cascade: true, // TypeORM 层面的级联删除
-  })
+  @OneToMany(() => IpaasConnectorVersion, (version) => version.connector)
   versions: IpaasConnectorVersion[]; // 连接器版本列表
 
   /**
