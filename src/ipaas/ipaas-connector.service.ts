@@ -149,6 +149,23 @@ export class IpaasConnectorService {
   }
 
   /**
+   * 根据代码验证连接器所有权
+   */
+  async validateConnectorByCode(
+    connectorCode: string,
+    relations?: FindOptionsRelations<IpaasConnector>,
+  ) {
+    const connector = await this.ipaasConnectorRepository.findOne({
+      where: { code: connectorCode },
+      relations,
+    });
+    if (!connector) {
+      throw new NotFoundException('连接器不存在');
+    }
+    return connector;
+  }
+
+  /**
    * 查询连接器的所有版本
    */
   async getConnectorVersions(connectorId: number, userId: number) {
@@ -158,5 +175,22 @@ export class IpaasConnectorService {
       order: { version: 'DESC' },
     });
     return versions;
+  }
+
+  async validateConnectorVersion(
+    connectorCode: string,
+    version: number,
+    relations?: FindOptionsRelations<IpaasConnectorVersion>,
+  ) {
+    const Connectorversion = await this.ipaasConnectorVersionRepository.findOne(
+      {
+        where: { connector: { code: connectorCode }, version },
+        relations,
+      },
+    );
+    if (!Connectorversion) {
+      throw new NotFoundException('连接器或者连接器版本不存在');
+    }
+    return Connectorversion;
   }
 }

@@ -5,6 +5,10 @@ import { IpaasConnectorVersion } from './entities/connector-version.entity';
 import { IpaasConnectorAuth } from './entities/connector-auth.entity';
 import { IpaasConnectorController } from './ipaas-connector.controller';
 import { IpaasConnectorService } from './ipaas-connector.service';
+import { IpaasExecController } from './ipaas-exec.controller';
+import { IpaasExecService } from './ipaas-exec.service';
+import { IpaasAuthController } from './ipaas-auth.controller';
+import { IpaasAuthService } from './ipaas-auth.service';
 
 @Module({
   imports: [
@@ -14,7 +18,11 @@ import { IpaasConnectorService } from './ipaas-connector.service';
       IpaasConnectorAuth,
     ]),
   ],
-  controllers: [IpaasConnectorController],
-  providers: [IpaasConnectorService],
+  controllers: [
+    IpaasConnectorController,
+    IpaasExecController,
+    IpaasAuthController,
+  ],
+  providers: [IpaasConnectorService, IpaasExecService, IpaasAuthService],
 })
 export class IpaasModule {}

@@ -25,9 +25,9 @@ interface ExcuteInfer {
     params: Record<string, string>;
     headers: Record<string, string>;
     body: Record<string, string>;
-    hooks: {
-      pre: string; // 请求前 request解析
-      post: string; // 请求后 response 解析 不解析，默认返回原始数据
+    hooks?: {
+      pre?: string; // 请求前 request解析 解析脚本 (opts: {context: any, request: any}) => request
+      post?: string; // 请求后 response 解析 不解析，默认返回原始数据
     };
   };
   codeModeConfig: {
