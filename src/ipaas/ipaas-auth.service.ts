@@ -6,8 +6,7 @@ import { CreateAuthDto } from './dto/create-auth.dto';
 import { IpaasConnector } from './entities/connector.entity';
 import { IpaasConnectorVersion } from './entities/connector-version.entity';
 import { IpaasConnectorService } from './ipaas-connector.service';
-import axios from 'axios';
-import { executeScript, parseObject, parseTemplate } from './utils';
+import { executeByProtocol } from './utils';
 import { nanoid } from 'nanoid';
 
 @Injectable()
@@ -23,6 +22,90 @@ export class IpaasAuthService {
 
   @Inject(IpaasConnectorService)
   private readonly ipaasConnectorService: IpaasConnectorService;
+
+  async validateConnectorAuth(opts: {
+    connectorCode: string;
+    authCode: string;
+  }) {
+    const { connectorCode, authCode } = opts;
+    const auth = await this.ipaasConnectorAuthRepository.findOne({
+      where: { code: authCode, connector: { code: connectorCode } },
+      relations: {
+        connector: true,
+      },
+    });
+    if (!auth) {
+      throw new BadRequestException('授权不存在');
+    }
+    return auth;
+  }
+
+  async getConnectorAuth(opts: { connectorCode: string; authCode: string }) {
+    const { connectorCode, authCode } = opts;
+    const auth = await this.validateConnectorAuth({ connectorCode, authCode });
+    const { tokenConfig } = auth.connector.authProtocol;
+
+    if (tokenConfig.isAutoRefresh) {
+      if (tokenConfig.activeTimesMs) {
+        const now = Date.now();
+        if (now - auth.updateTime.getTime() > tokenConfig.activeTimesMs) {
+          // 刷新token
+          const outputs = await this.generateOutputs({
+            authProtocol: auth.connector.authProtocol,
+            inputs: auth.inputs,
+          });
+          // 更新授权输出
+          await this.ipaasConnectorAuthRepository.update(auth.id, {
+            outputs,
+          });
+          // 重新获取授权
+          return this.validateConnectorAuth({ connectorCode, authCode });
+        }
+      }
+    }
+
+    return auth;
+  }
+
+  async generateOutputs(opts: {
+    authProtocol: IpaasAuthProtocol;
+    inputs: Record<string, any>;
+  }): Promise<IpaasConnectorAuth['outputs']> {
+    const { authProtocol, inputs } = opts;
+    switch (authProtocol.type) {
+      case 'app_key':
+        return {};
+      case 'session_auth':
+        return this.generateSessionAuthOutputs({
+          inputs,
+          authProtocol,
+        });
+      case 'none':
+        throw new BadRequestException('该连接器无需认证');
+      default:
+        throw new BadRequestException('该连接器不支持的认证类型');
+    }
+  }
+
+  private generateSessionAuthOutputs(opts: {
+    inputs: Record<string, any>;
+    authProtocol: IpaasAuthProtocol;
+  }) {
+    return new Promise((resolve) => {
+      const { inputs, authProtocol } = opts;
+      const context = {
+        params: inputs,
+      };
+      const { excuteProtocol } = authProtocol;
+
+      resolve(
+        executeByProtocol({
+          context,
+          protocol: excuteProtocol,
+        }),
+      );
+    });
+  }
 
   async createConnectorAuth(
     userId: number,
@@ -77,29 +160,9 @@ export class IpaasAuthService {
   }) {
     const { name, inputs, authProtocol, connectorId } = opts;
 
-    // 构造上下文
-    const context = {
-      params: inputs,
-    };
-
-    const outputs = await new Promise((resolve) => {
-      const { excuteProtocol } = authProtocol;
-      if (excuteProtocol.mode === 'http') {
-        resolve(
-          this.executeHttpProtocol({
-            context,
-            httpProtocol: excuteProtocol.httpModeConfig,
-          }),
-        );
-      } else if (excuteProtocol.mode === 'code') {
-        resolve(
-          executeScript(excuteProtocol.codeModeConfig.script, {
-            context,
-          }),
-        );
-      } else {
-        throw new BadRequestException('不支持的执行模式');
-      }
+    const outputs = await this.generateSessionAuthOutputs({
+      inputs,
+      authProtocol,
     });
 
     const auth = this.ipaasConnectorAuthRepository.create({
@@ -112,54 +175,5 @@ export class IpaasAuthService {
 
     await this.ipaasConnectorAuthRepository.save(auth);
     return auth;
-  }
-
-  async executeHttpProtocol(opts: {
-    context: Record<string, any>;
-    httpProtocol: ExcuteInfer['httpModeConfig'];
-  }) {
-    const { context, httpProtocol } = opts;
-    const { url, method, params, headers, body, hooks } = httpProtocol;
-
-    const requestConfig = await new Promise((resolve) => {
-      const config = {
-        url: parseTemplate(url, context) + '',
-        method: method.toUpperCase(),
-        params: parseObject(params, context),
-        headers: parseObject(headers, context),
-        data: parseObject(body, context),
-      };
-      if (hooks?.pre) {
-        resolve(
-          executeScript(hooks.pre, {
-            opts: {
-              context,
-              request: config,
-            },
-          }),
-        );
-      } else {
-        resolve(config);
-      }
-    });
-
-    const response = await axios(requestConfig);
-
-    const responseData = await new Promise((resolve) => {
-      if (hooks?.post) {
-        resolve(
-          executeScript(hooks.post, {
-            opts: {
-              context,
-              response,
-            },
-          }),
-        );
-      } else {
-        resolve(response.data);
-      }
-    });
-
-    return responseData;
   }
 }

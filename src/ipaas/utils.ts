@@ -1,3 +1,6 @@
+import { BadRequestException } from '@nestjs/common';
+import axios from 'axios';
+
 function getNestedValue(obj, path) {
   return new Function('context', `return ${path}`).call(obj, obj);
 }
@@ -106,5 +109,72 @@ export function executeScript(
     });
   } catch (error) {
     throw new Error(`Script execution failed: ${error.message}`);
+  }
+}
+
+export async function executeHttpProtocol(opts: {
+  context: Record<string, any>;
+  httpProtocol: ExcuteInfer['httpModeConfig'];
+}): Promise<any> {
+  const { context, httpProtocol } = opts;
+  const { url, method, params, headers, body, hooks } = httpProtocol;
+
+  const requestConfig = await new Promise((resolve) => {
+    const config = {
+      url: parseTemplate(url, context) + '',
+      method: method.toUpperCase(),
+      params: parseObject(params, context),
+      headers: parseObject(headers, context),
+      data: parseObject(body, context),
+    };
+    if (hooks?.pre) {
+      resolve(
+        executeScript(hooks.pre, {
+          opts: {
+            context,
+            request: config,
+          },
+        }),
+      );
+    } else {
+      resolve(config);
+    }
+  });
+
+  const response = await axios(requestConfig);
+
+  const responseData = await new Promise((resolve) => {
+    if (hooks?.post) {
+      resolve(
+        executeScript(hooks.post, {
+          opts: {
+            context,
+            response,
+          },
+        }),
+      );
+    } else {
+      resolve(response.data);
+    }
+  });
+
+  return responseData;
+}
+
+export function executeByProtocol(opts: {
+  context: Record<string, any>;
+  protocol: ExcuteInfer;
+}): Promise<any> {
+  const { context, protocol } = opts;
+  const { mode } = protocol;
+  if (mode === 'http') {
+    return executeHttpProtocol({
+      context,
+      httpProtocol: protocol.httpModeConfig,
+    });
+  } else if (mode === 'code') {
+    return executeScript(protocol.codeModeConfig.script, context);
+  } else {
+    throw new BadRequestException('不支持的执行模式');
   }
 }

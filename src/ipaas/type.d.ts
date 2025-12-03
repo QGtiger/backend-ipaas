@@ -44,8 +44,13 @@ type IpaasAuthProtocol = {
 
   tokenConfig: {
     isAutoRefresh: true; //是否在token 失效的时候，自动刷新token
+    // 自动刷新逻辑
+    // 1. 被动刷新: 每次请求后， 判断响应 体中是否存在 token 失效的提示， 如果有则自动刷新 token
+    // 2. 主动刷新: 配置token 有效时间， 下次使用授权前， 判断token 是否失效， 如果失效则自动刷新 token
+    // refreshMode: 'passive' | 'active'; // 刷新模式
+    activeTimesMs?: number; // 主动刷新时间 单位: 毫秒
     // 是否失效的判断
-    isTokenInvalid: string; // 判断token 是否失效的脚本 (response: any) => boolean
+    // isTokenInvalidScript?: string; // 判断token 是否失效的脚本 (response: any) => boolean
   };
 
   outputs: OutputStrcut[];
