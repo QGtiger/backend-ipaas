@@ -8,6 +8,7 @@ import { IpaasConnectorVersion } from './entities/connector-version.entity';
 import { IpaasConnectorService } from './ipaas-connector.service';
 import axios from 'axios';
 import { executeScript, parseObject, parseTemplate } from './utils';
+import { nanoid } from 'nanoid';
 
 @Injectable()
 export class IpaasAuthService {
@@ -25,7 +26,7 @@ export class IpaasAuthService {
 
   async createConnectorAuth(
     userId: number,
-    { connectorCode, inputs }: CreateAuthDto,
+    { connectorCode, inputs, name }: CreateAuthDto,
   ) {
     const { authProtocol, id: connectorId } =
       await this.ipaasConnectorService.validateConnectorByCode(connectorCode);
@@ -33,11 +34,13 @@ export class IpaasAuthService {
     switch (authProtocol.type) {
       case 'app_key':
         return this.createAppKeyAuth({
+          name,
           inputs,
           connectorId,
         });
       case 'session_auth':
         return this.createSessionAuth({
+          name,
           inputs,
           connectorId,
           authProtocol,
@@ -50,26 +53,29 @@ export class IpaasAuthService {
   }
 
   async createAppKeyAuth(opts: {
+    name: string;
     inputs: Record<string, any>;
     connectorId: number;
   }) {
-    const { inputs = {}, connectorId } = opts;
+    const { name, inputs = {}, connectorId } = opts;
     const auth = this.ipaasConnectorAuthRepository.create({
-      name: inputs.name,
+      name,
       inputs,
       outputs: {},
       connectorId,
+      code: nanoid(10),
     });
     await this.ipaasConnectorAuthRepository.save(auth);
     return auth;
   }
 
   async createSessionAuth(opts: {
+    name: string;
     inputs: Record<string, any>;
     authProtocol: IpaasAuthProtocol;
     connectorId: number;
   }) {
-    const { inputs, authProtocol, connectorId } = opts;
+    const { name, inputs, authProtocol, connectorId } = opts;
 
     // 构造上下文
     const context = {
@@ -97,10 +103,11 @@ export class IpaasAuthService {
     });
 
     const auth = this.ipaasConnectorAuthRepository.create({
-      name: inputs.name,
+      name,
       inputs,
       outputs,
       connectorId,
+      code: nanoid(10),
     });
 
     await this.ipaasConnectorAuthRepository.save(auth);

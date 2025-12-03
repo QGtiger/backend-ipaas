@@ -23,6 +23,13 @@ export class IpaasConnectorAuth {
   name: string; // 授权名称
 
   @Column({
+    comment: '授权code',
+    unique: true,
+    nullable: false,
+  })
+  code: string;
+
+  @Column({
     type: 'json',
     comment: '授权输入',
   })
