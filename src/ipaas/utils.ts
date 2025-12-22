@@ -6,8 +6,13 @@ function getNestedValue(obj, path) {
 }
 
 export function parseTemplate(template: string, context: Record<string, any>) {
-  // 匹配 {{变量名}} 的正则表达式
-  const regex = /\{\{(.*)\}\}/g;
+  // 边界情况：空字符串
+  if (!template) {
+    return undefined;
+  }
+
+  // 匹配 {{表达式}} 的正则表达式（非贪婪匹配）
+  const regex = /\{\{(.*?)\}\}/g;
   let match: RegExpExecArray | null = null;
 
   let preIndex = 0;
